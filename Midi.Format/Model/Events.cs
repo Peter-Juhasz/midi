@@ -107,33 +107,70 @@ public record class ActiveSensingEvent() : MidiEvent
 	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(0xFE);
 }
 
+public static class MidiEventFactory
+{
+	public static RawMidiEvent Status(byte status) => new(status, default);
+
+	public static RawMidiEvent Raw(byte status, ReadOnlyMemory<byte> data) => new(status, data);
+
+
+	public static NoteOffEvent NoteOff(int channel, int noteNumber, int velocity) => new(channel, noteNumber, velocity);
+
+	public static NoteOnEvent NoteOn(int channel, int noteNumber, int velocity) => new(channel, noteNumber, velocity);
+
+	public static PolyphonicAftertouchEvent PolyphonicAftertouch(int channel, int noteNumber, int pressure) => new(channel, noteNumber, pressure);
+
+	public static ControlModeChangeEvent ControlModeChange(int channel, byte controlNumber, int value) => new(channel, controlNumber, value);
+
+	public static ProgramChangeEvent ProgramChange(int channel, byte programNumber) => new(channel, programNumber);
+
+	public static AftertouchEvent Aftertouch(int channel, int pressure) => new(channel, pressure);
+
+	public static PitchBendEvent PitchBend(int channel, byte lsb, byte msb) => new(channel, lsb, msb);
+
+
+	public static SongSelectEvent SongSelect(int songNumber) => new(songNumber);
+
+	public static TuneRequestEvent TuneRequest { get; } = new();
+
+	public static EndOfExclusiveEvent EndOfExclusive { get; } = new();
+
+	public static TimingClockEvent TimingClock { get; } = new();
+
+	public static StartEvent Start { get; } = new();
+
+	public static ContinueEvent Continue { get; } = new();
+
+	public static StopEvent Stop { get; } = new();
+
+	public static ActiveSensingEvent ActiveSensing { get; } = new();
+}
+
 public static partial class Extensions
 {
 	extension(MidiEventData data)
 	{
-		public MidiEvent ToModel()
+		public MidiEvent ToModel() => data.Status switch
 		{
-			return data.Status switch
-			{
-				0xF0 or 0xF7 => new MidiSystemExclusiveEvent(data.Status, data.Data),
-				0xFF => new MidiMetaEvent(data.Status, data.TryGetMetaEventType(out var et) ? et : throw new InvalidOperationException(), data.TryGetMetaEventData(out var ed) ? ed : throw new InvalidOperationException()),
-				>= 0x80 and <= 0x8F => new NoteOffEvent(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-				>= 0x90 and <= 0x9F => new NoteOnEvent(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-				>= 0xA0 and <= 0xAF => new PolyphonicAftertouchEvent(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-				>= 0xB0 and <= 0xBF => new ControlModeChangeEvent(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-				>= 0xC0 and <= 0xCF => new ProgramChangeEvent(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
-				>= 0xD0 and <= 0xDF => new AftertouchEvent(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
-				>= 0xE0 and <= 0xEF => new PitchBendEvent(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-				0xF3 => new SongSelectEvent(data.Data.Span[0]),
-				0xF6 => new TuneRequestEvent(),
-				0xF8 => new TimingClockEvent(),
-				0xFA => new StartEvent(),
-				0xFB => new ContinueEvent(),
-				0xFC => new StopEvent(),
-				0xFE => new ActiveSensingEvent(),
-				_ => new RawMidiEvent(data.Status, data.Data),
-			};
-		}
+			0xF0 => new MidiSystemExclusiveEvent(data.Status, data.Data),
+			0xFF => new MidiMetaEvent(data.Status, data.TryGetMetaEventType(out var et) ? et : throw new InvalidOperationException(), data.TryGetMetaEventData(out var ed) ? ed : throw new InvalidOperationException()),
+			>= 0x80 and <= 0x8F => MidiEventFactory.NoteOff(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+			>= 0x90 and <= 0x9F => MidiEventFactory.NoteOn(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+			>= 0xA0 and <= 0xAF => MidiEventFactory.PolyphonicAftertouch(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+			>= 0xB0 and <= 0xBF => MidiEventFactory.ControlModeChange(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+			>= 0xC0 and <= 0xCF => MidiEventFactory.ProgramChange(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
+			>= 0xD0 and <= 0xDF => MidiEventFactory.Aftertouch(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
+			>= 0xE0 and <= 0xEF => MidiEventFactory.PitchBend(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+			0xF3 => MidiEventFactory.SongSelect(data.Data.Span[0]),
+			0xF6 => MidiEventFactory.TuneRequest,
+			0xF7 => MidiEventFactory.EndOfExclusive,
+			0xF8 => MidiEventFactory.TimingClock,
+			0xFA => MidiEventFactory.Start,
+			0xFB => MidiEventFactory.Continue,
+			0xFC => MidiEventFactory.Stop,
+			0xFE => MidiEventFactory.ActiveSensing,
+			_ => new RawMidiEvent(data.Status, data.Data),
+		};
 
 		public bool TryGetChannel(out int channel)
 		{
