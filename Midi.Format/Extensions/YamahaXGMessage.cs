@@ -1,8 +1,13 @@
 ﻿using Midi.Format.LowLevel;
 
-namespace Midi.Format.Extensions.GM;
+namespace Midi.Format.Extensions.Yamaha;
 
 // https://drive.google.com/file/d/19ae3pfH5-alttTamM8utnLTnOx3-TrgY/view
+
+public static partial class WellKnownManufacturers
+{
+	public const byte Yamaha = 0x43;
+}
 
 public static partial class MobilePhoneControlMessageExtensions
 {
@@ -10,7 +15,7 @@ public static partial class MobilePhoneControlMessageExtensions
 	{
 		public void WriteYamahaXGSystemOn(byte deviceNumber, byte modelId, byte addressHigh, byte addressMid, byte addressLow, byte data)
 		{
-			writer.WriteSystemExclusiveEvent(0x43,
+			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
 				deviceNumber,
 				modelId,
@@ -23,7 +28,7 @@ public static partial class MobilePhoneControlMessageExtensions
 
 		public void WriteYamahaXGMidiMasterTuning(byte deviceNumber, byte modelId, byte masterTuneMsb, byte masterTuneLsb)
 		{
-			writer.WriteSystemExclusiveEvent(0x43,
+			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
 				deviceNumber,
 				modelId,
@@ -38,7 +43,7 @@ public static partial class MobilePhoneControlMessageExtensions
 
 		public void WriteYamahaXGParameterRequest(byte deviceNumber, byte modelId, byte addressHigh, byte addressMid, byte addressLow)
 		{
-			writer.WriteSystemExclusiveEvent(0x43,
+			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
 				deviceNumber,
 				modelId,
@@ -50,7 +55,7 @@ public static partial class MobilePhoneControlMessageExtensions
 
 		public void WriteYamahaXGDumpRequest(byte deviceNumber, byte modelId, byte addressHigh, byte addressMid, byte addressLow)
 		{
-			writer.WriteSystemExclusiveEvent(0x43,
+			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
 				deviceNumber,
 				modelId,
@@ -62,7 +67,7 @@ public static partial class MobilePhoneControlMessageExtensions
 
 		public void WriteYamahaXGParameterChange(byte deviceNumber, byte modelId, byte addressHigh, byte addressMid, byte addressLow, ReadOnlySpan<byte> data)
 		{
-			writer.WriteSystemExclusiveEvent(0x43,
+			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
 				deviceNumber,
 				modelId,

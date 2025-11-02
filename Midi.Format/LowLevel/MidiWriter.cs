@@ -170,6 +170,16 @@ public class MidiWriter(IBufferWriter<byte> writer)
 		writer.Advance(4 + data.Length + 1);
 	}
 
+	public void WriteMetaEvent(byte metaEventType, ReadOnlySpan<byte> data)
+	{
+		writer.Write(0xFF);
+		writer.Write(metaEventType);
+		WriteVariableLengthQuantity(data.Length);
+		var buffer = writer.GetSpan(data.Length);
+		data.CopyTo(buffer);
+		writer.Advance(data.Length);
+	}
+
 	protected void WriteVariableLengthQuantity(int value)
 	{
 		var buffer = writer.GetSpan(4); // Max 4 bytes for VLQ

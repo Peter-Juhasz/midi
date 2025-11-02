@@ -1,4 +1,7 @@
-﻿using Midi.Format.LowLevel;
+﻿using Midi.Format.Extensions.GM;
+using Midi.Format.LowLevel;
+using System.Buffers.Binary;
+using System.Text;
 
 namespace Midi.Format.Model;
 
@@ -110,7 +113,7 @@ public record class ActiveSensingEvent() : MidiEvent
 	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(0xFE);
 }
 
-public static class MidiEventFactory
+public static partial class MidiEventFactory
 {
 	public static RawMidiEvent Status(byte status) => new(status, default);
 
@@ -153,27 +156,64 @@ public static partial class Extensions
 {
 	extension(MidiEventData data)
 	{
-		public MidiEvent ToModel() => data.Status switch
+		public MidiEvent ToModel()
 		{
-			0xF0 => new MidiSystemExclusiveEvent(data.Status, data.Data),
-			0xFF => new MidiMetaEvent(data.Status, data.TryGetMetaEventType(out var et) ? et : throw new InvalidOperationException(), data.TryGetMetaEventData(out var ed) ? ed : throw new InvalidOperationException()),
-			>= 0x80 and <= 0x8F => MidiEventFactory.NoteOff(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-			>= 0x90 and <= 0x9F => MidiEventFactory.NoteOn(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-			>= 0xA0 and <= 0xAF => MidiEventFactory.PolyphonicAftertouch(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-			>= 0xB0 and <= 0xBF => MidiEventFactory.ControlModeChange(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-			>= 0xC0 and <= 0xCF => MidiEventFactory.ProgramChange(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
-			>= 0xD0 and <= 0xDF => MidiEventFactory.Aftertouch(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
-			>= 0xE0 and <= 0xEF => MidiEventFactory.PitchBend(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
-			0xF3 => MidiEventFactory.SongSelect(data.Data.Span[0]),
-			0xF6 => MidiEventFactory.TuneRequest,
-			0xF7 => MidiEventFactory.EndOfExclusive,
-			0xF8 => MidiEventFactory.TimingClock,
-			0xFA => MidiEventFactory.Start,
-			0xFB => MidiEventFactory.Continue,
-			0xFC => MidiEventFactory.Stop,
-			0xFE => MidiEventFactory.ActiveSensing,
-			_ => new RawMidiEvent(data.Status, data.Data),
-		};
+			// system exclusive events
+			if (data.Status is 0xF0)
+			{
+				if (GeneralMidiSystemMessageParser.TryParse(data, out var gmEvent))
+				{
+					return gmEvent;
+				}
+
+				return new MidiSystemExclusiveEvent(data.Status, data.Data);
+			}
+
+			// meta events
+			if (data.Status is 0xFF)
+			{
+				if (!data.TryGetMetaEvent(out var metaType, out var metaData))
+				{
+					throw new InvalidOperationException("Invalid meta event.");
+				}
+
+				return metaType switch
+				{
+					0x00 => MidiEventFactory.SequenceNumber(BinaryPrimitives.ReadUInt16BigEndian(metaData.Span)),
+					0x01 => MidiEventFactory.Text(Encoding.ASCII.GetString(metaData.Span)),
+					0x02 => MidiEventFactory.CopyrightNotice(Encoding.ASCII.GetString(metaData.Span)),
+					0x03 => MidiEventFactory.SequenceOrTrackName(Encoding.ASCII.GetString(metaData.Span)),
+					0x04 => MidiEventFactory.InstrumentName(Encoding.ASCII.GetString(metaData.Span)),
+					0x05 => MidiEventFactory.Lyric(Encoding.ASCII.GetString(metaData.Span)),
+					0x06 => MidiEventFactory.Marker(Encoding.ASCII.GetString(metaData.Span)),
+					0x07 => MidiEventFactory.CuePoint(Encoding.ASCII.GetString(metaData.Span)),
+					0x20 => MidiEventFactory.MidiChannelPrefix(metaData.Span[0]),
+					0x2F => MidiEventFactory.EndOfTrack,
+					_ => new MidiMetaEvent(data.Status, data.TryGetMetaEventType(out var et) ? et : throw new InvalidOperationException(), data.TryGetMetaEventData(out var ed) ? ed : throw new InvalidOperationException()),
+				};
+			}
+
+			// channel and other events
+			return data.Status switch
+			{
+				>= 0x80 and <= 0x8F => MidiEventFactory.NoteOff(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+				>= 0x90 and <= 0x9F => MidiEventFactory.NoteOn(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+				>= 0xA0 and <= 0xAF => MidiEventFactory.PolyphonicAftertouch(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+				>= 0xB0 and <= 0xBF => MidiEventFactory.ControlModeChange(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+				>= 0xC0 and <= 0xCF => MidiEventFactory.ProgramChange(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
+				>= 0xD0 and <= 0xDF => MidiEventFactory.Aftertouch(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0]),
+				>= 0xE0 and <= 0xEF => MidiEventFactory.PitchBend(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
+				0xF3 => MidiEventFactory.SongSelect(data.Data.Span[0]),
+				0xF6 => MidiEventFactory.TuneRequest,
+				0xF7 => MidiEventFactory.EndOfExclusive,
+				0xF8 => MidiEventFactory.TimingClock,
+				0xFA => MidiEventFactory.Start,
+				0xFB => MidiEventFactory.Continue,
+				0xFC => MidiEventFactory.Stop,
+				0xFE => MidiEventFactory.ActiveSensing,
+				_ => new RawMidiEvent(data.Status, data.Data),
+			};
+		}
 
 		public bool TryGetChannel(out int channel)
 		{
@@ -187,16 +227,33 @@ public static partial class Extensions
 			return false;
 		}
 
-		public bool TryGetSystemExclusiveData(out ReadOnlyMemory<byte> sysExData)
+		public bool TryGetSystemExclusive(out byte manufacturer, out byte deviceId, out byte subId1, out byte subId2, out ReadOnlyMemory<byte> sysExData)
 		{
 			if (data.Status == 0xF0 || data.Status == 0xF7)
 			{
 				var payload = data.Data;
-				var length = MidiReader.ReadVariableLengthQuantity(ref payload);
-				sysExData = payload[..length];
+				if (payload.Length < 4)
+				{
+					manufacturer = default;
+					deviceId = default;
+					subId1 = default;
+					subId2 = default;
+					sysExData = default;
+					return false;
+				}
+
+				manufacturer = payload.Span[0];
+				deviceId = payload.Span[1];
+				subId1 = payload.Span[2];
+				subId2 = payload.Span[3];
+				sysExData = payload[4..];
 				return true;
 			}
 
+			manufacturer = default;
+			deviceId = default;
+			subId1 = default;
+			subId2 = default;
 			sysExData = default;
 			return false;
 		}
