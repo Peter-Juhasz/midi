@@ -25,5 +25,14 @@ public sealed class MidiReaderTests
 		Assert.AreEqual(value, actual);
 		Assert.AreEqual(0, memory.Length);
 	}
+
+	[TestMethod]
+	public void Division_TicksPerQuarterNote()
+	{
+		var header = new MidiHeader(MidiFormat.SingleTrack, 1, 0x0060);
+		Assert.IsTrue(header.TryGetTicksPerQuarterNote(out var tpqn));
+		Assert.AreEqual(96, tpqn);
+		Assert.IsFalse(header.TryGetSmpteTiming(out var fps, out var tpf));
+	}
 }
 
