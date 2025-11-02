@@ -231,4 +231,9 @@ public static partial class Extensions
 			return false;
 		}
 	}
+
+	extension(LowLevel.MidiTrackEvent @event)
+	{
+		public Model.MidiTrackEvent ToModel() => new(@event.DeltaTime, @event.Event.ToModel());
+	}
 }

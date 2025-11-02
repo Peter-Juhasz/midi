@@ -3,7 +3,7 @@
 namespace Midi.Format.Tests;
 
 [TestClass]
-public sealed class ReadVariableLengthQuantityTests
+public sealed class MidiReaderTests
 {
 	[TestMethod]
 	[DataRow(new byte[] { 0x00 }, 0x00)]
@@ -26,3 +26,4 @@ public sealed class ReadVariableLengthQuantityTests
 		Assert.AreEqual(0, memory.Length);
 	}
 }
+

@@ -1,5 +1,7 @@
-﻿
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+
+[assembly: InternalsVisibleTo("Midi.Format.Tests")]
 
 namespace Midi.Format.LowLevel;
 

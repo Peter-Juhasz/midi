@@ -1,7 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("Midi.Format.Tests")]
-
 // https://midi.org/expanded-midi-1-0-messages-list
 // https://midi.org/midi-1-0-control-change-messages
 

@@ -1,9 +1,7 @@
-﻿
-using Midi;
-using Midi.Format.LowLevel;
+﻿using Midi.Format.LowLevel;
 using Midi.Format.Model;
 
-var file = File.ReadAllBytes("rock2.mid");
+var file = File.ReadAllBytes(@"E:\rock2.mid");
 var reader = new MidiReader();
 var midi = reader.Read(file);
 
@@ -15,7 +13,6 @@ foreach (var track in midi.Tracks)
 {
 	Console.WriteLine($"Track length: {track.Events.Count} events");
 }
-
 
 foreach (var channel in midi.Tracks.SelectMany(t => t.Events).Select(e => e.Event.ToModel()).OfType<ChannelMidiEvent>().GroupBy(c => c.Channel).OrderBy(g => g.Key))
 {

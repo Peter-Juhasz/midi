@@ -17,13 +17,22 @@ public class MidiWriter(IBufferWriter<byte> writer)
 		writer.WriteBigEndian(header.Division);
 	}
 
+	public void WriteTrack(MidiTrack track)
+	{
+		WriteTrackHeader();
+		foreach (var @event in track.Events)
+		{
+			WriteEvent(@event);
+		}
+	}
+
 	public void WriteTrack(Action<MidiWriter> writeAction)
 	{
 		WriteTrackHeader();
 		writeAction(this);
 	}
 
-	public void WriteTrack(ReadOnlyMemory<MidiEventData> events)
+	public void WriteTrack(ReadOnlyMemory<LowLevel.MidiTrackEvent> events)
 	{
 		WriteTrackHeader();
 		foreach (var @event in events.Span)
@@ -32,7 +41,7 @@ public class MidiWriter(IBufferWriter<byte> writer)
 		}
 	}
 
-	public void WriteTrack(IEnumerable<MidiEventData> events)
+	public void WriteTrack(IEnumerable<LowLevel.MidiTrackEvent> events)
 	{
 		WriteTrackHeader();
 		foreach (var @event in events)
@@ -41,7 +50,7 @@ public class MidiWriter(IBufferWriter<byte> writer)
 		}
 	}
 
-	public void WriteTrack(ReadOnlyMemory<MidiEvent> events)
+	public void WriteTrack(ReadOnlyMemory<Model.MidiTrackEvent> events)
 	{
 		WriteTrackHeader();
 		foreach (var @event in events.Span)
@@ -50,13 +59,25 @@ public class MidiWriter(IBufferWriter<byte> writer)
 		}
 	}
 
-	public void WriteTrack(IEnumerable<MidiEvent> events)
+	public void WriteTrack(IEnumerable<Model.MidiTrackEvent> events)
 	{
 		WriteTrackHeader();
 		foreach (var @event in events)
 		{
 			WriteEvent(@event);
 		}
+	}
+
+	public void WriteEvent(LowLevel.MidiTrackEvent trackEvent)
+	{
+		WriteVariableLengthQuantity(trackEvent.DeltaTime);
+		WriteEvent(trackEvent.Event);
+	}
+
+	public void WriteEvent(Model.MidiTrackEvent trackEvent)
+	{
+		WriteVariableLengthQuantity(trackEvent.DeltaTime);
+		WriteEvent(trackEvent.Event);
 	}
 
 	public void WriteEvent(MidiEventData @event)
@@ -94,6 +115,62 @@ public class MidiWriter(IBufferWriter<byte> writer)
 	public void WriteEvent(MidiEvent @event)
 	{
 		@event.WriteTo(this);
+	}
+
+	public void WriteSystemExclusiveEvent(ReadOnlySpan<byte> data)
+	{
+		WriteEvent(0xF0);
+		WriteVariableLengthQuantity(data.Length);
+		var buffer = writer.GetSpan(data.Length);
+		data.CopyTo(buffer);
+		writer.Advance(data.Length);
+	}
+
+	protected void WriteVariableLengthQuantity(int value)
+	{
+		var buffer = writer.GetSpan(4); // Max 4 bytes for VLQ
+		int bytesWritten = WriteVariableLengthQuantity(buffer, value);
+		writer.Advance(bytesWritten);
+	}
+
+	internal static int WriteVariableLengthQuantity(Span<byte> destination, int value)
+	{
+		if ((uint)value > 0x0FFFFFFF)
+			throw new ArgumentOutOfRangeException(nameof(value), "VLQ must be in range 0..0x0FFFFFFF.");
+
+		// Use the same buffer-building approach, then copy to the span.
+		uint v = (uint)value;
+		uint buffer = v & 0x7Fu;
+		while ((v >>= 7) > 0)
+		{
+			buffer <<= 8;
+			buffer |= 0x80u;
+			buffer += (v & 0x7Fu);
+		}
+
+		// Determine how many bytes we need by walking the buffer once.
+		int count = 1;
+		uint tmp = buffer;
+		while ((tmp & 0x80u) != 0)
+		{
+			tmp >>= 8;
+			count++;
+		}
+
+		if (destination.Length < count)
+			throw new ArgumentException("Destination span too small.", nameof(destination));
+
+		// Emit bytes in order.
+		for (int i = 0; i < count; i++)
+		{
+			destination[i] = (byte)(buffer & 0xFFu);
+			if ((buffer & 0x80u) != 0)
+				buffer >>= 8;
+			else
+				break;
+		}
+
+		return count;
 	}
 }
 
