@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Midi.Console/Midi.Console.csproj" />
+  <Project Path="Midi.Format.Tests/Midi.Format.Tests.csproj" Id="bec6ba86-8b6e-451b-b065-633f33787874" />
+  <Project Path="Midi.Format/Midi.Format.csproj" />
+</Solution>

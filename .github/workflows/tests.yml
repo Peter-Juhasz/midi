@@ -1,0 +1,37 @@
+﻿name: Test
+
+env:
+  PROJECT_NAME: 'Midi.Format.Tests'
+  DOTNET_VERSION: '10'
+  BUILD_CONFIGURATION: 'Release'
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - Midi.*/**
+    
+permissions:
+  contents: read
+
+jobs:
+  build:
+
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v5
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}.x
+        dotnet-quality: ga
+    - name: Restore dependencies
+      working-directory: ./${{ env.PROJECT_NAME }}
+      run: dotnet restore --verbosity normal
+    - name: Build
+      working-directory: ./${{ env.PROJECT_NAME }}
+      run: dotnet build --no-restore -c ${{ env.BUILD_CONFIGURATION }} /property:WarningLevel=0
+    - name: Test
+      working-directory: ./${{ env.PROJECT_NAME }}
+      run: dotnet test --no-build --verbosity normal -c ${{ env.BUILD_CONFIGURATION }}
