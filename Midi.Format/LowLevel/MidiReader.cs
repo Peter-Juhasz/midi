@@ -1,5 +1,6 @@
 ﻿using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 
 namespace Midi.Format.LowLevel;
 
@@ -12,6 +13,23 @@ public class MidiReader
 		var header = ReadHeader(data, out int readBytes);
 		data = data[readBytes..];
 
+		if (header.Format == MidiFormat.SingleTrack)
+		{
+			if (header.NumberOfTracks != 1)
+			{
+				throw new InvalidDataException("MIDI format 0 must have exactly one track.");
+			}
+
+			var track = ReadTrack(data, out int trackReadBytes);
+			data = data[trackReadBytes..];
+			if (data.Length > 0)
+			{
+				throw new InvalidDataException("Extra data found after single track MIDI data.");
+			}
+
+			return new MidiFile(header, [track]);
+		}
+
 		var tracks = new MidiTrack[header.NumberOfTracks];
 		for (int i = 0; i < header.NumberOfTracks; i++)
 		{
@@ -22,7 +40,7 @@ public class MidiReader
 
 		return new MidiFile(
 			Header: header,
-			Tracks: tracks.ToImmutableList()
+			Tracks: ImmutableCollectionsMarshal.AsImmutableArray(tracks)
 		);
 	}
 

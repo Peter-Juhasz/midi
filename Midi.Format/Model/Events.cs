@@ -2,6 +2,9 @@
 
 namespace Midi.Format.Model;
 
+// https://midi.org/expanded-midi-1-0-messages-list
+// https://midi.org/midi-1-0-control-change-messages
+
 public abstract record class MidiEvent()
 {
 	public abstract void WriteTo(MidiWriter writer);

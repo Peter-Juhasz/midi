@@ -5,7 +5,4 @@ using System.Runtime.CompilerServices;
 
 namespace Midi.Format.LowLevel;
 
-public record class MidiFile(
-	MidiHeader Header,
-	IImmutableList<MidiTrack> Tracks
-);
+public record class MidiFile(MidiHeader Header, IImmutableList<MidiTrack> Tracks);

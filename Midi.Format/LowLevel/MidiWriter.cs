@@ -117,13 +117,57 @@ public class MidiWriter(IBufferWriter<byte> writer)
 		@event.WriteTo(this);
 	}
 
+	public void WriteEvent(int deltaTime, Action<MidiWriter> writeAction)
+	{
+		WriteVariableLengthQuantity(deltaTime);
+		writeAction(this);
+	}
+
 	public void WriteSystemExclusiveEvent(ReadOnlySpan<byte> data)
 	{
-		WriteEvent(0xF0);
+		writer.Write(0xF0);
 		WriteVariableLengthQuantity(data.Length);
 		var buffer = writer.GetSpan(data.Length);
 		data.CopyTo(buffer);
 		writer.Advance(data.Length);
+	}
+
+	public void WriteSystemExclusiveEvent(byte manufacturerId, ReadOnlySpan<byte> data)
+	{
+		writer.Write(0xF0);
+		WriteVariableLengthQuantity(1 + data.Length);
+		var buffer = writer.GetSpan(1 + data.Length);
+		buffer[0] = manufacturerId;
+		data.CopyTo(buffer[1..]);
+		buffer[1 + data.Length] = 0xF7;
+		writer.Advance(1 + data.Length + 1);
+	}
+
+	public void WriteSystemExclusiveEvent(byte manufacturerId, byte deviceId, byte subId1, ReadOnlySpan<byte> data)
+	{
+		writer.Write(0xF0);
+		WriteVariableLengthQuantity(4 + data.Length);
+		var buffer = writer.GetSpan(4 + data.Length);
+		buffer[0] = manufacturerId;
+		buffer[1] = deviceId;
+		buffer[2] = subId1;
+		data.CopyTo(buffer[3..]);
+		buffer[3 + data.Length] = 0xF7;
+		writer.Advance(3 + data.Length + 1);
+	}
+
+	public void WriteSystemExclusiveEvent(byte manufacturerId, byte deviceId, byte subId1, byte subId2, ReadOnlySpan<byte> data)
+	{
+		writer.Write(0xF0);
+		WriteVariableLengthQuantity(5 + data.Length);
+		var buffer = writer.GetSpan(5 + data.Length);
+		buffer[0] = manufacturerId;
+		buffer[1] = deviceId;
+		buffer[2] = subId1;
+		buffer[3] = subId2;
+		data.CopyTo(buffer[4..]);
+		buffer[4 + data.Length] = 0xF7;
+		writer.Advance(4 + data.Length + 1);
 	}
 
 	protected void WriteVariableLengthQuantity(int value)
@@ -178,6 +222,13 @@ file static partial class Extensions
 {
 	extension<T>(T writer) where T : IBufferWriter<byte>
 	{
+		public void Write(byte value)
+		{
+			var buffer = writer.GetSpan(sizeof(byte));
+			buffer[0] = value;
+			writer.Advance(sizeof(byte));
+		}
+
 		public void WriteBigEndian(ushort value)
 		{
 			var buffer = writer.GetSpan(sizeof(ushort));
