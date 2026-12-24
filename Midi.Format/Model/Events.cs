@@ -20,7 +20,10 @@ public record class RawMidiEvent(byte Status, ReadOnlyMemory<byte> Data) : MidiE
 
 public record class MidiSystemExclusiveEvent(byte Status, ReadOnlyMemory<byte> Data) : RawMidiEvent(Status, Data);
 
-public record class MidiMetaEvent(byte Status, byte Type, ReadOnlyMemory<byte> Data) : RawMidiEvent(Status, Data);
+public record class MidiMetaEvent(byte Status, byte Type, ReadOnlyMemory<byte> Data) : RawMidiEvent(Status, Data)
+{
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(Type, Data.Span);
+}
 
 public abstract record class ChannelMidiEvent(int Channel) : MidiEvent;
 

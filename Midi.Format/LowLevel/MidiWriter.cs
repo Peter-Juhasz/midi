@@ -17,56 +17,53 @@ public class MidiWriter(IBufferWriter<byte> writer)
 		writer.WriteBigEndian(header.Division);
 	}
 
-	public void WriteTrack(MidiTrack track)
-	{
-		WriteTrackHeader();
-		foreach (var @event in track.Events)
-		{
-			WriteEvent(@event);
-		}
-	}
+	public void WriteTrack(MidiTrack track) => WriteTrack(track.Events);
 
+	/// <summary>
+	/// Writes a track chunk. Events must be written to the writer passed to <paramref name="writeAction"/>,
+	/// which buffers them, because the chunk length has to be written before the events.
+	/// </summary>
 	public void WriteTrack(Action<MidiWriter> writeAction)
 	{
+		var buffer = new ArrayBufferWriter<byte>();
+		writeAction(new(buffer));
+
 		WriteTrackHeader();
-		writeAction(this);
+		writer.WriteBigEndian((uint)buffer.WrittenCount);
+		writer.Write(buffer.WrittenSpan);
 	}
 
-	public void WriteTrack(ReadOnlyMemory<LowLevel.MidiTrackEvent> events)
+	public void WriteTrack(ReadOnlyMemory<LowLevel.MidiTrackEvent> events) => WriteTrack(trackWriter =>
 	{
-		WriteTrackHeader();
 		foreach (var @event in events.Span)
 		{
-			WriteEvent(@event);
+			trackWriter.WriteEvent(@event);
 		}
-	}
+	});
 
-	public void WriteTrack(IEnumerable<LowLevel.MidiTrackEvent> events)
+	public void WriteTrack(IEnumerable<LowLevel.MidiTrackEvent> events) => WriteTrack(trackWriter =>
 	{
-		WriteTrackHeader();
 		foreach (var @event in events)
 		{
-			WriteEvent(@event);
+			trackWriter.WriteEvent(@event);
 		}
-	}
+	});
 
-	public void WriteTrack(ReadOnlyMemory<Model.MidiTrackEvent> events)
+	public void WriteTrack(ReadOnlyMemory<Model.MidiTrackEvent> events) => WriteTrack(trackWriter =>
 	{
-		WriteTrackHeader();
 		foreach (var @event in events.Span)
 		{
-			WriteEvent(@event);
+			trackWriter.WriteEvent(@event);
 		}
-	}
+	});
 
-	public void WriteTrack(IEnumerable<Model.MidiTrackEvent> events)
+	public void WriteTrack(IEnumerable<Model.MidiTrackEvent> events) => WriteTrack(trackWriter =>
 	{
-		WriteTrackHeader();
 		foreach (var @event in events)
 		{
-			WriteEvent(@event);
+			trackWriter.WriteEvent(@event);
 		}
-	}
+	});
 
 	public void WriteEvent(LowLevel.MidiTrackEvent trackEvent)
 	{
@@ -82,10 +79,15 @@ public class MidiWriter(IBufferWriter<byte> writer)
 
 	public void WriteEvent(MidiEventData @event)
 	{
-		var buffer = writer.GetSpan(1 + @event.Data.Length);
-		buffer[0] = @event.Status;
-		@event.Data.Span.CopyTo(buffer[1..]);
-		writer.Advance(1 + @event.Data.Length);
+		writer.Write(@event.Status);
+
+		// data of system exclusive events does not include the length, while data of meta events does
+		if (@event.Status is 0xF0 or 0xF7)
+		{
+			WriteVariableLengthQuantity(@event.Data.Length);
+		}
+
+		writer.Write(@event.Data.Span);
 	}
 
 	public void WriteEvent(byte status)
@@ -135,8 +137,8 @@ public class MidiWriter(IBufferWriter<byte> writer)
 	public void WriteSystemExclusiveEvent(byte manufacturerId, ReadOnlySpan<byte> data)
 	{
 		writer.Write(0xF0);
-		WriteVariableLengthQuantity(1 + data.Length);
-		var buffer = writer.GetSpan(1 + data.Length);
+		WriteVariableLengthQuantity(2 + data.Length);
+		var buffer = writer.GetSpan(2 + data.Length);
 		buffer[0] = manufacturerId;
 		data.CopyTo(buffer[1..]);
 		buffer[1 + data.Length] = 0xF7;

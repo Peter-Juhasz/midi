@@ -24,7 +24,8 @@ public record class MidiHeader(MidiFormat Format, ushort NumberOfTracks, ushort 
 		int firstBit = (Division >> 15) & 1;
 		if (firstBit == 1)
 		{
-			framesPerSecond = (sbyte)(-((Division >> 8) & 0x7F));
+			// the high byte is the frame rate as a negative two's complement number
+			framesPerSecond = (sbyte)-(sbyte)(Division >> 8);
 			ticksPerFrame = (byte)(Division & 0xFF);
 			return true;
 		}

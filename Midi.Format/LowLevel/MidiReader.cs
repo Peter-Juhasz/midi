@@ -84,7 +84,7 @@ public class MidiReader
 			throw new InvalidDataException("MIDI track data is shorter than specified length.");
 		}
 
-		var trackData = data[8..];
+		var trackData = data.Slice(8, length);
 		var events = new List<MidiTrackEvent>();
 		var runningStatus = (byte?)null;
 

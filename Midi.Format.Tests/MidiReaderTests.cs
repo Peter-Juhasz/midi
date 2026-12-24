@@ -34,5 +34,19 @@ public sealed class MidiReaderTests
 		Assert.AreEqual(96, tpqn);
 		Assert.IsFalse(header.TryGetSmpteTiming(out var fps, out var tpf));
 	}
+
+	[TestMethod]
+	[DataRow(0xE804, 24, 4)]
+	[DataRow(0xE728, 25, 40)]
+	[DataRow(0xE350, 29, 80)]
+	[DataRow(0xE250, 30, 80)]
+	public void Division_SmpteTiming(int division, int expectedFramesPerSecond, int expectedTicksPerFrame)
+	{
+		var header = new MidiHeader(Format: MidiFormat.SingleTrack, NumberOfTracks: 1, Division: (ushort)division);
+		Assert.IsTrue(header.TryGetSmpteTiming(out var framesPerSecond, out var ticksPerFrame));
+		Assert.AreEqual(expectedFramesPerSecond, framesPerSecond);
+		Assert.AreEqual(expectedTicksPerFrame, ticksPerFrame);
+		Assert.IsFalse(header.TryGetTicksPerQuarterNote(out _));
+	}
 }
 

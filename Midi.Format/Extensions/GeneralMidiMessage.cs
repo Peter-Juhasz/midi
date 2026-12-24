@@ -22,14 +22,15 @@ public class GeneralMidiSystemMessageParser : ISystemMessageParser
 	{
 		if (data.TryGetSystemExclusive(out var manufacturer, out var deviceId, out var subId1, out var subId2, out var sysExData))
 		{
-			if (manufacturer == WellKnownManufacturers.Universal)
+			// messages read from a file include the terminating end of exclusive byte
+			if (manufacturer == WellKnownManufacturers.Universal && sysExData.Span is [] or [0xF7])
 			{
-				if (subId1 == 0x09 && subId2 == 0x01 && sysExData.Length == 0)
+				if (subId1 == 0x09 && subId2 == 0x01)
 				{
 					@event = new SystemOnMessage(deviceId);
 					return true;
 				}
-				else if (subId1 == 0x09 && subId2 == 0x02 && sysExData.Length == 0)
+				else if (subId1 == 0x09 && subId2 == 0x02)
 				{
 					@event = new SystemOffMessage(deviceId);
 					return true;
