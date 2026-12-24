@@ -11,13 +11,20 @@ public static partial class WellKnownManufacturers
 
 public static partial class MobilePhoneControlMessageExtensions
 {
+	private const byte ParameterChange = 0x10;
+	private const byte DumpRequest = 0x20;
+	private const byte ParameterRequest = 0x30;
+
+	// the high nibble selects the message type, the low nibble is the device number
+	private static byte GetDeviceByte(byte messageType, byte deviceNumber) => (byte)(messageType | (deviceNumber & 0x0F));
+
 	extension(MidiWriter writer)
 	{
 		public void WriteYamahaXGSystemOn(byte deviceNumber, byte modelId, byte addressHigh, byte addressMid, byte addressLow, byte data)
 		{
 			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
-				deviceNumber,
+				GetDeviceByte(ParameterChange, deviceNumber),
 				modelId,
 				addressHigh,
 				addressMid,
@@ -30,7 +37,7 @@ public static partial class MobilePhoneControlMessageExtensions
 		{
 			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
-				deviceNumber,
+				GetDeviceByte(ParameterChange, deviceNumber),
 				modelId,
 				0x30,
 				0x00,
@@ -45,7 +52,7 @@ public static partial class MobilePhoneControlMessageExtensions
 		{
 			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
-				deviceNumber,
+				GetDeviceByte(ParameterRequest, deviceNumber),
 				modelId,
 				addressHigh,
 				addressMid,
@@ -57,7 +64,7 @@ public static partial class MobilePhoneControlMessageExtensions
 		{
 			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
-				deviceNumber,
+				GetDeviceByte(DumpRequest, deviceNumber),
 				modelId,
 				addressHigh,
 				addressMid,
@@ -69,7 +76,7 @@ public static partial class MobilePhoneControlMessageExtensions
 		{
 			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Yamaha,
 			[
-				deviceNumber,
+				GetDeviceByte(ParameterChange, deviceNumber),
 				modelId,
 				addressHigh,
 				addressMid,

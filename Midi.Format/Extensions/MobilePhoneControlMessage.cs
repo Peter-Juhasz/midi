@@ -10,7 +10,7 @@ public static partial class MobilePhoneControlMessageExtensions
 	{
 		public void WriteMobilePhoneControlMessage(byte phoneId, byte deviceClassId, byte deviceIndex, byte cmdId, ReadOnlySpan<byte> dataBytes)
 		{
-			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Universal, phoneId, 0x0C, 0x00,
+			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.UniversalRealTime, phoneId, 0x0C, 0x00,
 			[
 				deviceClassId,
 				deviceIndex,

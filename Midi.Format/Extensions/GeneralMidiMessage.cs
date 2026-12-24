@@ -59,14 +59,8 @@ public static partial class MobilePhoneControlMessageExtensions
 
 		public void WriteGeneralMidiMidiMasterTuning(byte deviceId, byte masterTuneLsb, byte masterTuneMsb)
 		{
-			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.Universal,
-			[
-				deviceId,
-				0x04,
-				0x01,
-				masterTuneLsb,
-				masterTuneMsb,
-			]);
+			// device control, master fine tuning
+			writer.WriteSystemExclusiveEvent(WellKnownManufacturers.UniversalRealTime, deviceId, 0x04, 0x03, [masterTuneLsb, masterTuneMsb]);
 		}
 	}
 }
