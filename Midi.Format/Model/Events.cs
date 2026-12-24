@@ -182,7 +182,7 @@ public static partial class Extensions
 
 				return metaType switch
 				{
-					0x00 => MidiEventFactory.SequenceNumber(BinaryPrimitives.ReadUInt16BigEndian(metaData.Span)),
+					0x00 when metaData.Length == 2 => MidiEventFactory.SequenceNumber(BinaryPrimitives.ReadUInt16BigEndian(metaData.Span)),
 					0x01 => MidiEventFactory.Text(Encoding.ASCII.GetString(metaData.Span)),
 					0x02 => MidiEventFactory.CopyrightNotice(Encoding.ASCII.GetString(metaData.Span)),
 					0x03 => MidiEventFactory.SequenceOrTrackName(Encoding.ASCII.GetString(metaData.Span)),
@@ -190,7 +190,7 @@ public static partial class Extensions
 					0x05 => MidiEventFactory.Lyric(Encoding.ASCII.GetString(metaData.Span)),
 					0x06 => MidiEventFactory.Marker(Encoding.ASCII.GetString(metaData.Span)),
 					0x07 => MidiEventFactory.CuePoint(Encoding.ASCII.GetString(metaData.Span)),
-					0x20 => MidiEventFactory.MidiChannelPrefix(metaData.Span[0]),
+					0x20 when metaData.Length == 1 => MidiEventFactory.MidiChannelPrefix(metaData.Span[0]),
 					0x2F => MidiEventFactory.EndOfTrack,
 					_ => new MidiMetaEvent(data.Status, data.TryGetMetaEventType(out var et) ? et : throw new InvalidOperationException(), data.TryGetMetaEventData(out var ed) ? ed : throw new InvalidOperationException()),
 				};

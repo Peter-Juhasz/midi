@@ -10,32 +10,30 @@ public class MidiReader
 {
 	public MidiFile Read(ReadOnlyMemory<byte> data)
 	{
-		var header = ReadHeader(data, out int readBytes);
-		data = data[readBytes..];
+		var header = ReadHeader(ref data);
 
-		if (header.Format == MidiFormat.SingleTrack)
+		if (header.Format == MidiFormat.SingleTrack && header.NumberOfTracks != 1)
 		{
-			if (header.NumberOfTracks != 1)
-			{
-				throw new InvalidDataException("MIDI format 0 must have exactly one track.");
-			}
-
-			var track = ReadTrack(data, out int trackReadBytes);
-			data = data[trackReadBytes..];
-			if (data.Length > 0)
-			{
-				throw new InvalidDataException("Extra data found after single track MIDI data.");
-			}
-
-			return new MidiFile(header, [track]);
+			throw new InvalidDataException("MIDI format 0 must have exactly one track.");
 		}
 
 		var tracks = new MidiTrack[header.NumberOfTracks];
-		for (int i = 0; i < header.NumberOfTracks; i++)
+		for (int i = 0; i < tracks.Length; i++)
 		{
-			var track = ReadTrack(data, out int trackReadBytes);
-			tracks[i] = track;
-			data = data[trackReadBytes..];
+			tracks[i] = ReadTrack(ref data);
+		}
+
+		if (header.Format == MidiFormat.SingleTrack)
+		{
+			// only unknown chunks are allowed after the track
+			while (data.Length > 0)
+			{
+				ReadChunk(ref data, out var isTrack);
+				if (isTrack)
+				{
+					throw new InvalidDataException("MIDI format 0 must have exactly one track.");
+				}
+			}
 		}
 
 		return new MidiFile(
@@ -44,47 +42,38 @@ public class MidiReader
 		);
 	}
 
-	internal MidiHeader ReadHeader(ReadOnlyMemory<byte> data, out int readBytes)
+	internal static MidiHeader ReadHeader(ref ReadOnlyMemory<byte> data)
 	{
-		if (data.Length < 14)
-		{
-			throw new InvalidDataException("Data too short to contain valid MIDI header.");
-		}
-
 		if (!data.Span.StartsWith("MThd"u8))
 		{
 			throw new InvalidDataException("Invalid MIDI header chunk.");
 		}
 
-		var length = (int)BinaryPrimitives.ReadUInt32BigEndian(data.Span[4..8]);
+		// the header may be longer than 6 bytes in the future, additional data must be ignored
+		var content = ReadChunk(ref data, out _).Span;
+		if (content.Length < 6)
+		{
+			throw new InvalidDataException("Data too short to contain valid MIDI header.");
+		}
 
-		var format = (MidiFormat)BinaryPrimitives.ReadUInt16BigEndian(data.Span[8..10]);
-		var numberOfTracks = BinaryPrimitives.ReadUInt16BigEndian(data.Span[10..12]);
-		var division = BinaryPrimitives.ReadUInt16BigEndian(data.Span[12..14]);
-		readBytes = 8 + length;
-
-		return new MidiHeader(format, numberOfTracks, division);
+		return new MidiHeader(
+			Format: (MidiFormat)BinaryPrimitives.ReadUInt16BigEndian(content),
+			NumberOfTracks: BinaryPrimitives.ReadUInt16BigEndian(content[2..]),
+			Division: BinaryPrimitives.ReadUInt16BigEndian(content[4..])
+		);
 	}
 
-	internal MidiTrack ReadTrack(ReadOnlyMemory<byte> data, out int readBytes)
+	internal static MidiTrack ReadTrack(ref ReadOnlyMemory<byte> data)
 	{
-		if (data.Length < 8)
+		// unknown chunks must be skipped
+		ReadOnlyMemory<byte> trackData;
+		bool isTrack;
+		do
 		{
-			throw new InvalidDataException("Data too short to contain valid MIDI track.");
+			trackData = ReadChunk(ref data, out isTrack);
 		}
+		while (!isTrack);
 
-		if (!data.Span.StartsWith("MTrk"u8))
-		{
-			throw new InvalidDataException("Invalid MIDI track chunk.");
-		}
-
-		var length = BinaryPrimitives.ReadInt32BigEndian(data.Span[4..8]);
-		if (data.Length < 8 + length)
-		{
-			throw new InvalidDataException("MIDI track data is shorter than specified length.");
-		}
-
-		var trackData = data.Slice(8, length);
 		var events = new List<MidiTrackEvent>();
 		var runningStatus = (byte?)null;
 
@@ -95,12 +84,47 @@ public class MidiReader
 			events.Add(new MidiTrackEvent(deltaTime, midiEvent));
 		}
 
-		readBytes = 8 + length;
 		return new MidiTrack(events.ToImmutableList());
 	}
 
-	internal MidiEventData ReadMidiEvent(ref ReadOnlyMemory<byte> data, ref byte? runningStatus)
+	private static ReadOnlyMemory<byte> ReadChunk(ref ReadOnlyMemory<byte> data, out bool isTrack)
 	{
+		if (data.Length < 8)
+		{
+			throw new InvalidDataException("Data too short to contain valid MIDI chunk.");
+		}
+
+		isTrack = data.Span.StartsWith("MTrk"u8);
+
+		var length = BinaryPrimitives.ReadUInt32BigEndian(data.Span[4..8]);
+		data = data[8..];
+		if (length > data.Length)
+		{
+			throw new InvalidDataException("MIDI chunk data is shorter than specified length.");
+		}
+
+		return ReadBytes(ref data, (int)length);
+	}
+
+	private static ReadOnlyMemory<byte> ReadBytes(ref ReadOnlyMemory<byte> data, int length)
+	{
+		if (length > data.Length)
+		{
+			throw new InvalidDataException("MIDI event data is truncated.");
+		}
+
+		var result = data[..length];
+		data = data[length..];
+		return result;
+	}
+
+	internal static MidiEventData ReadMidiEvent(ref ReadOnlyMemory<byte> data, ref byte? runningStatus)
+	{
+		if (data.IsEmpty)
+		{
+			throw new InvalidDataException("MIDI event is missing after delta time.");
+		}
+
 		var status = data.Span[0];
 		switch (status)
 		{
@@ -109,11 +133,10 @@ public class MidiReader
 				{
 					data = data[1..];
 					var metaStarts = data;
-					data = data[1..];
+					ReadBytes(ref data, 1);
 					var length = ReadVariableLengthQuantity(ref data);
-					data = data[length..];
-					var metaEnds = data;
-					return new MidiEventData(status, metaStarts[..(metaStarts.Length - metaEnds.Length)]);
+					ReadBytes(ref data, length);
+					return new MidiEventData(status, metaStarts[..(metaStarts.Length - data.Length)]);
 				}
 
 			// System Exclusive Event
@@ -121,9 +144,7 @@ public class MidiReader
 				{
 					data = data[1..];
 					var length = ReadVariableLengthQuantity(ref data);
-					var sysExData = data[..length];
-					data = data[length..];
-					return new MidiEventData(status, sysExData);
+					return new MidiEventData(status, ReadBytes(ref data, length));
 				}
 
 			default:
@@ -145,11 +166,8 @@ public class MidiReader
 					if (length < 0)
 						throw new InvalidDataException("Invalid MIDI event status byte.");
 
-					var eventData = data[..length];
-					var midiEvent = new MidiEventData(status, eventData);
-					data = data[length..];
 					runningStatus = status;
-					return midiEvent;
+					return new MidiEventData(status, ReadBytes(ref data, length));
 				}
 		}
 	}
@@ -157,7 +175,7 @@ public class MidiReader
 	internal static int ReadVariableLengthQuantity(ref ReadOnlyMemory<byte> data)
 	{
 		if (data.IsEmpty)
-			throw new EndOfStreamException("No data available to read a variable-length quantity.");
+			throw new InvalidDataException("No data available to read a variable-length quantity.");
 
 		int result = 0;
 		int bytesRead = 0;
@@ -185,6 +203,6 @@ public class MidiReader
 		}
 
 		// Ran out of data while continuation bit was still set.
-		throw new EndOfStreamException("Truncated variable-length quantity.");
+		throw new InvalidDataException("Truncated variable-length quantity.");
 	}
 }
