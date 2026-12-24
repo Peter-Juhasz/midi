@@ -6,6 +6,9 @@ namespace Midi.Format.LowLevel;
 
 public class MidiWriter(IBufferWriter<byte> writer)
 {
+	// system messages must be escaped in tracks
+	private bool IsTrack { get; init; }
+
 	private void WriteTrackHeader() => writer.Write("MTrk"u8);
 
 	public void WriteHeader(MidiHeader header)
@@ -22,11 +25,12 @@ public class MidiWriter(IBufferWriter<byte> writer)
 	/// <summary>
 	/// Writes a track chunk. Events must be written to the writer passed to <paramref name="writeAction"/>,
 	/// which buffers them, because the chunk length has to be written before the events.
+	/// System common and real time messages are wrapped in an escape (0xF7) event.
 	/// </summary>
 	public void WriteTrack(Action<MidiWriter> writeAction)
 	{
 		var buffer = new ArrayBufferWriter<byte>();
-		writeAction(new(buffer));
+		writeAction(new(buffer) { IsTrack = true });
 
 		WriteTrackHeader();
 		writer.WriteBigEndian((uint)buffer.WrittenCount);
@@ -79,6 +83,11 @@ public class MidiWriter(IBufferWriter<byte> writer)
 
 	public void WriteEvent(MidiEventData @event)
 	{
+		if (@event.Status is not (0xF7 or 0xFF))
+		{
+			WriteEscape(@event.Status, 1 + @event.Data.Length);
+		}
+
 		writer.Write(@event.Status);
 
 		// data of system exclusive events does not include the length, while data of meta events does
@@ -92,6 +101,7 @@ public class MidiWriter(IBufferWriter<byte> writer)
 
 	public void WriteEvent(byte status)
 	{
+		WriteEscape(status, 1);
 		var buffer = writer.GetSpan(1);
 		buffer[0] = status;
 		writer.Advance(1);
@@ -99,6 +109,7 @@ public class MidiWriter(IBufferWriter<byte> writer)
 
 	public void WriteEvent(byte status, byte argument1)
 	{
+		WriteEscape(status, 2);
 		var buffer = writer.GetSpan(2);
 		buffer[0] = status;
 		buffer[1] = argument1;
@@ -107,11 +118,23 @@ public class MidiWriter(IBufferWriter<byte> writer)
 
 	public void WriteEvent(byte status, byte argument1, byte argument2)
 	{
+		WriteEscape(status, 3);
 		var buffer = writer.GetSpan(3);
 		buffer[0] = status;
 		buffer[1] = argument1;
 		buffer[2] = argument2;
 		writer.Advance(3);
+	}
+
+	private void WriteEscape(byte status, int length)
+	{
+		if (!IsTrack || status <= 0xF0)
+		{
+			return;
+		}
+
+		writer.Write(0xF7);
+		WriteVariableLengthQuantity(length);
 	}
 
 	public void WriteEvent(MidiEvent @event)

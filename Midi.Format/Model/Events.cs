@@ -1,7 +1,6 @@
 ﻿using Midi.Format.Extensions.GM;
 using Midi.Format.LowLevel;
 using System.Buffers.Binary;
-using System.Text;
 
 namespace Midi.Format.Model;
 
@@ -29,56 +28,56 @@ public abstract record class ChannelMidiEvent(int Channel) : MidiEvent;
 
 public record class NoteOffEvent(int Channel, int NoteNumber, int Velocity) : ChannelMidiEvent(Channel)
 {
-	public byte GetStatus() => (byte)(0x80 | (Channel - 1));
+	public byte GetStatus() => (byte)(0x80 | MidiValue.ToChannelNumber(Channel));
 
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), (byte)NoteNumber, (byte)Velocity);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), MidiValue.ToDataByte(NoteNumber), MidiValue.ToDataByte(Velocity));
 }
 
 public record class NoteOnEvent(int Channel, int NoteNumber, int Velocity) : ChannelMidiEvent(Channel)
 {
-	public byte GetStatus() => (byte)(0x90 | (Channel - 1));
+	public byte GetStatus() => (byte)(0x90 | MidiValue.ToChannelNumber(Channel));
 
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), (byte)NoteNumber, (byte)Velocity);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), MidiValue.ToDataByte(NoteNumber), MidiValue.ToDataByte(Velocity));
 }
 
 public record class PolyphonicAftertouchEvent(int Channel, int NoteNumber, int Pressure) : ChannelMidiEvent(Channel)
 {
-	public byte GetStatus() => (byte)(0xA0 | (Channel - 1));
+	public byte GetStatus() => (byte)(0xA0 | MidiValue.ToChannelNumber(Channel));
 
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), (byte)NoteNumber, (byte)Pressure);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), MidiValue.ToDataByte(NoteNumber), MidiValue.ToDataByte(Pressure));
 }
 
 public record class ProgramChangeEvent(int Channel, byte ProgramNumber) : ChannelMidiEvent(Channel)
 {
-	public byte GetStatus() => (byte)(0xC0 | (Channel - 1));
+	public byte GetStatus() => (byte)(0xC0 | MidiValue.ToChannelNumber(Channel));
 
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), ProgramNumber);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), MidiValue.ToDataByte(ProgramNumber));
 }
 
 public record class AftertouchEvent(int Channel, int Pressure) : ChannelMidiEvent(Channel)
 {
-	public byte GetStatus() => (byte)(0xD0 | (Channel - 1));
+	public byte GetStatus() => (byte)(0xD0 | MidiValue.ToChannelNumber(Channel));
 
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), (byte)Pressure);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), MidiValue.ToDataByte(Pressure));
 }
 
 public record class PitchBendEvent(int Channel, byte LSB, byte MSB) : ChannelMidiEvent(Channel)
 {
-	public byte GetStatus() => (byte)(0xE0 | (Channel - 1));
+	public byte GetStatus() => (byte)(0xE0 | MidiValue.ToChannelNumber(Channel));
 
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), LSB, MSB);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), MidiValue.ToDataByte(LSB), MidiValue.ToDataByte(MSB));
 }
 
 public record class ControlModeChangeEvent(int Channel, byte ControlNumber, int Value) : ChannelMidiEvent(Channel)
 {
-	public byte GetStatus() => (byte)(0xB0 | (Channel - 1));
+	public byte GetStatus() => (byte)(0xB0 | MidiValue.ToChannelNumber(Channel));
 
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), ControlNumber, (byte)Value);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(GetStatus(), MidiValue.ToDataByte(ControlNumber), MidiValue.ToDataByte(Value));
 }
 
 public record class SongSelectEvent(int SongNumber) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(0xF3, (byte)SongNumber);
+	public override void WriteTo(MidiWriter writer) => writer.WriteEvent(0xF3, MidiValue.ToDataByte(SongNumber));
 }
 
 public record class TuneRequestEvent() : MidiEvent
@@ -183,14 +182,14 @@ public static partial class Extensions
 				return metaType switch
 				{
 					0x00 when metaData.Length == 2 => MidiEventFactory.SequenceNumber(BinaryPrimitives.ReadUInt16BigEndian(metaData.Span)),
-					0x01 => MidiEventFactory.Text(Encoding.ASCII.GetString(metaData.Span)),
-					0x02 => MidiEventFactory.CopyrightNotice(Encoding.ASCII.GetString(metaData.Span)),
-					0x03 => MidiEventFactory.SequenceOrTrackName(Encoding.ASCII.GetString(metaData.Span)),
-					0x04 => MidiEventFactory.InstrumentName(Encoding.ASCII.GetString(metaData.Span)),
-					0x05 => MidiEventFactory.Lyric(Encoding.ASCII.GetString(metaData.Span)),
-					0x06 => MidiEventFactory.Marker(Encoding.ASCII.GetString(metaData.Span)),
-					0x07 => MidiEventFactory.CuePoint(Encoding.ASCII.GetString(metaData.Span)),
-					0x20 when metaData.Length == 1 => MidiEventFactory.MidiChannelPrefix(metaData.Span[0]),
+					0x01 => MidiEventFactory.Text(MidiValue.GetString(metaData.Span)),
+					0x02 => MidiEventFactory.CopyrightNotice(MidiValue.GetString(metaData.Span)),
+					0x03 => MidiEventFactory.SequenceOrTrackName(MidiValue.GetString(metaData.Span)),
+					0x04 => MidiEventFactory.InstrumentName(MidiValue.GetString(metaData.Span)),
+					0x05 => MidiEventFactory.Lyric(MidiValue.GetString(metaData.Span)),
+					0x06 => MidiEventFactory.Marker(MidiValue.GetString(metaData.Span)),
+					0x07 => MidiEventFactory.CuePoint(MidiValue.GetString(metaData.Span)),
+					0x20 when metaData.Span is [<= 0x0F and var channel] => MidiEventFactory.MidiChannelPrefix(channel + 1),
 					0x2F => MidiEventFactory.EndOfTrack,
 					_ => new MidiMetaEvent(data.Status, data.TryGetMetaEventType(out var et) ? et : throw new InvalidOperationException(), data.TryGetMetaEventData(out var ed) ? ed : throw new InvalidOperationException()),
 				};

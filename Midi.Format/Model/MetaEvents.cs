@@ -1,6 +1,5 @@
 ﻿using Midi.Format.LowLevel;
 using System.Buffers.Binary;
-using System.Text;
 
 namespace Midi.Format.Model;
 
@@ -16,79 +15,44 @@ public record class SequenceNumberMetaEvent(ushort SequenceNumber) : MidiEvent
 
 public record class TextMetaEvent(string Text) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer)
-	{
-		Span<byte> bytes = stackalloc byte[Text.Length];
-		Ascii.FromUtf16(Text, bytes, out _);
-		writer.WriteMetaEvent(0x01, bytes);
-	}
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(0x01, MidiValue.GetBytes(Text));
 }
 
 public record class CopyrightNoticeMetaEvent(string Text) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer)
-	{
-		Span<byte> bytes = stackalloc byte[Text.Length];
-		Ascii.FromUtf16(Text, bytes, out _);
-		writer.WriteMetaEvent(0x02, bytes);
-	}
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(0x02, MidiValue.GetBytes(Text));
 }
 
 public record class SequenceOrTrackNameMetaEvent(string Text) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer)
-	{
-		Span<byte> bytes = stackalloc byte[Text.Length];
-		Ascii.FromUtf16(Text, bytes, out _);
-		writer.WriteMetaEvent(0x03, bytes);
-	}
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(0x03, MidiValue.GetBytes(Text));
 }
 
 public record class InstrumentNameMetaEvent(string Text) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer)
-	{
-		Span<byte> bytes = stackalloc byte[Text.Length];
-		Ascii.FromUtf16(Text, bytes, out _);
-		writer.WriteMetaEvent(0x04, bytes);
-	}
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(0x04, MidiValue.GetBytes(Text));
 }
 
 public record class LyricMetaEvent(string Text) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer)
-	{
-		Span<byte> bytes = stackalloc byte[Text.Length];
-		Ascii.FromUtf16(Text, bytes, out _);
-		writer.WriteMetaEvent(0x05, bytes);
-	}
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(0x05, MidiValue.GetBytes(Text));
 }
 
 public record class MarkerMetaEvent(string Text) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer)
-	{
-		Span<byte> bytes = stackalloc byte[Text.Length];
-		Ascii.FromUtf16(Text, bytes, out _);
-		writer.WriteMetaEvent(0x06, bytes);
-	}
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(0x06, MidiValue.GetBytes(Text));
 }
 
 public record class CuePointMetaEvent(string Text) : MidiEvent
 {
-	public override void WriteTo(MidiWriter writer)
-	{
-		Span<byte> bytes = stackalloc byte[Text.Length];
-		Ascii.FromUtf16(Text, bytes, out _);
-		writer.WriteMetaEvent(0x07, bytes);
-	}
+	public override void WriteTo(MidiWriter writer) => writer.WriteMetaEvent(0x07, MidiValue.GetBytes(Text));
 }
 
 public record class MidiChannelPrefixMetaEvent(int Channel) : MidiEvent
 {
 	public override void WriteTo(MidiWriter writer)
 	{
-		writer.WriteMetaEvent(0x20, [(byte)Channel]);
+		writer.WriteMetaEvent(0x20, [MidiValue.ToChannelNumber(Channel)]);
 	}
 }
 
