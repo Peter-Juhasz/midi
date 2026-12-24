@@ -208,7 +208,8 @@ public static partial class Extensions
 				>= 0xE0 and <= 0xEF => MidiEventFactory.PitchBend(data.TryGetChannel(out var c) ? c : throw new InvalidOperationException(), data.Data.Span[0], data.Data.Span[1]),
 				0xF3 => MidiEventFactory.SongSelect(data.Data.Span[0]),
 				0xF6 => MidiEventFactory.TuneRequest,
-				0xF7 => MidiEventFactory.EndOfExclusive,
+				// continuation of a system exclusive event, or escaped data
+				0xF7 => new MidiSystemExclusiveEvent(data.Status, data.Data),
 				0xF8 => MidiEventFactory.TimingClock,
 				0xFA => MidiEventFactory.Start,
 				0xFB => MidiEventFactory.Continue,

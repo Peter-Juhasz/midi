@@ -147,6 +147,10 @@ public class MidiReader
 					return new MidiEventData(status, ReadBytes(ref data, length));
 				}
 
+			// other system messages can be stored only in an escape (0xF7) event
+			case > 0xF0:
+				throw new InvalidDataException("Invalid MIDI event status byte.");
+
 			default:
 				{
 					// running status, reuse the last status byte
@@ -162,12 +166,8 @@ public class MidiReader
 						data = data[1..];
 					}
 
-					var length = MidiEventData.GetParameterCount(status);
-					if (length < 0)
-						throw new InvalidDataException("Invalid MIDI event status byte.");
-
 					runningStatus = status;
-					return new MidiEventData(status, ReadBytes(ref data, length));
+					return new MidiEventData(status, ReadBytes(ref data, MidiEventData.GetParameterCount(status)));
 				}
 		}
 	}
